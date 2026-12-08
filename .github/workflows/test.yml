@@ -11,27 +11,44 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: [1.18.x, 1.19.x, 1.20.x, 1.21.x]
-
-    services:
-      redis:
-        image: redis:8.6
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
-        ports:
-          - 6379:6379
-
+    timeout-minutes: 20
     steps:
-      - name: Set up ${{ matrix.go-version }}
-        uses: actions/setup-go@v6
-        with:
-          go-version: ${{ matrix.go-version }}
-
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Set up Go 1.25
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.x'
+
+      - name: Build disposable TLS groups capable Redis
+        shell: bash
+        run: |
+          set -euo pipefail
+          deps="$RUNNER_TEMP/zbench-tls-deps"
+          mkdir -p "$deps"
+          cd "$deps"
+          curl -fsSL https://www.openssl.org/source/openssl-3.5.4.tar.gz -o openssl.tar.gz
+          echo '967311f84955316969bdb1d8d4b983718ef42338639c621ec4c34fddef355e99  openssl.tar.gz' | sha256sum -c -
+          tar -xzf openssl.tar.gz
+          cd openssl-3.5.4
+          ./config --prefix="$deps/openssl" --libdir=lib no-shared no-tests
+          make -j2
+          make install_sw
+          cd "$deps"
+          # Pin a Redis revision that implements tls-groups; released 8.6 does not.
+          curl -fsSL https://github.com/redis/redis/archive/58954a2c900ad7456b1e65365e450a059faee9e4.tar.gz -o redis.tar.gz
+          echo '1a49de30ab86228c77fa68555ed4421e7b88e40cc27c791e0c2ae7ad74fe1873  redis.tar.gz' | sha256sum -c -
+          tar -xzf redis.tar.gz
+          cd redis-58954a2c900ad7456b1e65365e450a059faee9e4
+          make -j2 BUILD_TLS=yes OPENSSL_PREFIX="$deps/openssl" MALLOC=libc
+          echo "REDIS_SERVER=$PWD/src/redis-server" >> "$GITHUB_ENV"
+          src/redis-server --version
+          "$deps/openssl/bin/openssl" version -a
+          "$deps/openssl/bin/openssl" list -providers
+
       - name: Test
         run: make test
+
+      - name: Build
+        run: make build

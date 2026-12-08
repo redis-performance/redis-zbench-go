@@ -8,12 +8,12 @@ We treat this repo as "Open Source" within Redis: anyone who clears the bar belo
 git clone git@github.com:redis-performance/redis-zbench-go.git
 cd redis-zbench-go
 # Download all Go module dependencies
-GO111MODULE=on go get -t -v ./...
+go mod download
 # Build the binary
 make build
 ```
 
-Requires **Go 1.16 or later**. No other system dependencies are needed beyond a running Redis instance for integration tests.
+Requires **Go 1.25 or later**. Integration tests need a TLS groups capable Redis executable linked with OpenSSL 3.5 or later. They launch disposable instances on ephemeral ports. See [TLS testing](docs/TLS.md#integration-tests).
 
 ## Branch naming
 
@@ -44,7 +44,7 @@ Example: `feat/add-pipeline-mode`
 - Existing tests must pass: run the test suite locally before opening a PR.
 - Coverage should not decrease.
 
-Run the full test suite (requires a Redis instance on `127.0.0.1:6379`):
+Run the full test suite (set `REDIS_SERVER` to a TLS groups capable Redis executable, or put it on PATH):
 
 ```bash
 make test

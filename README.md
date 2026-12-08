@@ -33,14 +33,40 @@ wget -c https://github.com/redis-performance/redis-zbench-go/releases/latest/dow
 
 ### Installation in a Golang env
 
-The easiest way to get and install the benchmark utility with a Go Env is to use
-`go get` and then `go install`:
+Builds require **Go 1.25 or later**, including for the native X25519MLKEM768
+TLS implementation. No OpenSSL dependency is needed by the benchmark binary.
+
 ```bash
-# Fetch this repo
-go get github.com/redis-performance/redis-zbench-go
-cd $GOPATH/src/github.com/redis-performance/redis-zbench-go
-make
+git clone https://github.com/redis-performance/redis-zbench-go.git
+cd redis-zbench-go
+go mod download
+make build
 ```
+
+### Verified TLS and hybrid handshakes
+
+Use `--tls --cacert ca.pem` to verify the server certificate and the hostname in
+`-h`. Add `--cert client.pem --key client.key` for mTLS. System roots are used
+when `--cacert` is omitted. There is no insecure verification mode.
+
+```bash
+./redis-zbench-go -h redis.example.net -p 6379 -mode query \
+  -r 1000000 -n 100000 -c 10 -pipeline 10 \
+  --tls --cacert ca.pem --cert client.pem --key client.key \
+  --tls-version TLSv1.3 --tls-groups X25519MLKEM768 \
+  --tls-ciphersuites TLS_AES_128_GCM_SHA256 --tls-percentiles 50,99,99.9 \
+  --tls-json-out hybrid-handshakes.json
+```
+
+The server must support the requested group and suite. `--tls-ciphersuites`
+checks the negotiated suite; Go cannot set TLS 1.3 suite preferences. A mismatch
+fails the connection before Redis commands. All physical TLS handshakes,
+including pool creation and replacements, are measured even without
+`--tls-groups`. Plaintext connections retain the original Radix dial path.
+
+See [TLS benchmark scenarios](docs/TLS.md) for matched commands against an
+existing server, cluster and transaction scenarios, sample-aware reporting,
+metadata requirements, integration tests, and measurement limitations.
 
 ## Usage of redis-zbench-go
 

@@ -12,13 +12,13 @@ Instructions for AI coding agents (Claude Code, Copilot, Cursor, etc.) working i
 git clone git@github.com:redis-performance/redis-zbench-go.git
 cd redis-zbench-go
 # Download all Go module dependencies
-GO111MODULE=on go get -t -v ./...
+go mod download
 # Build the binary
 make build
 # The compiled binary lands in the current directory as ./redis-zbench-go
 ```
 
-Requires **Go 1.16 or later**. A running Redis instance is needed for integration tests (default: `127.0.0.1:6379`).
+Requires **Go 1.25 or later**. Integration tests launch disposable Redis processes on ephemeral ports. Set `REDIS_SERVER` to a TLS groups capable Redis binary linked with OpenSSL 3.5 or later; see `docs/TLS.md`.
 
 ## Branch naming
 
@@ -37,7 +37,7 @@ Same as human contributors: `<type>/<short-description>` (e.g. `fix/off-by-one-i
 make test
 ```
 
-This formats all Go source files with `gofmt`, then runs `go test -race -covermode=atomic ./...`. A Redis instance must be reachable on `127.0.0.1:6379`.
+This formats all Go source files with `gofmt`, then runs `go test -race -covermode=atomic ./...`. Integration tests use `REDIS_SERVER` (or `redis-server` on PATH) and start their own instances.
 
 To also generate a coverage report:
 
