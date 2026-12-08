@@ -1,33 +1,10 @@
 package main
 
-import (
-	"github.com/mediocregopher/radix/v3"
-	"log"
-)
+import "github.com/mediocregopher/radix/v3"
 
-func getOSSClusterConn(addr string, opts []radix.DialOpt, clients uint64) *radix.Cluster {
-	var vanillaCluster *radix.Cluster
-	var err error
-
-	customConnFunc := func(network, addr string) (radix.Conn, error) {
-		return radix.Dial(network, addr, opts...,
-		)
-	}
-
-	// this cluster will use the ClientFunc to create a pool to each node in the
-	// cluster.
+func getOSSClusterConn(addr string, dial radix.ConnFunc, clients uint64) (*radix.Cluster, error) {
 	poolFunc := func(network, addr string) (radix.Client, error) {
-		return radix.NewPool(network, addr, int(clients), radix.PoolConnFunc(customConnFunc), radix.PoolPipelineWindow(0, 0))
+		return radix.NewPool(network, addr, int(clients), radix.PoolConnFunc(dial), radix.PoolPipelineWindow(0, 0))
 	}
-
-	vanillaCluster, err = radix.NewCluster([]string{addr}, radix.ClusterPoolFunc(poolFunc))
-	if err != nil {
-		log.Fatalf("Error preparing for benchmark, while creating new connection to %v. error = %v", []string{addr}, err)
-	}
-	// Issue CLUSTER SLOTS command
-	err = vanillaCluster.Sync()
-	if err != nil {
-		log.Fatalf("Error preparing for benchmark, while issuing CLUSTER SLOTS. error = %v", err)
-	}
-	return vanillaCluster
+	return radix.NewCluster([]string{addr}, radix.ClusterPoolFunc(poolFunc))
 }

@@ -10,7 +10,7 @@ GOMOD=$(GOCMD) mod
 GOFMT=$(GOCMD) fmt
 BIN_NAME = redis-zbench-go
 DISTDIR = ./dist
-DIST_OS_ARCHS = "linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64"
+DIST_OS_ARCHS = linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64
 
 .PHONY: all test coverage
 all: test coverage build
@@ -44,7 +44,7 @@ lint:
 	golangci-lint run
 
 get:
-	$(GOGET) -t -v ./...
+	$(GOMOD) download
 
 test: get
 	$(GOFMT) ./...
@@ -55,11 +55,13 @@ coverage: get test
 
 
 release:
-	$(GOGET) github.com/mitchellh/gox
-	$(GOGET) github.com/tcnksm/ghr
-	GO111MODULE=on gox  -osarch ${DIST_OS_ARCHS} \
-	    -output "${DISTDIR}/${BIN_NAME}_{{.OS}}_{{.Arch}}" \
-	    -ldflags="-X 'main.GitSHA1=$(GIT_SHA)' -X 'main.GitDirty=$(GIT_DIRTY)'" .
+	@mkdir -p $(DISTDIR)
+	@set -e; for target in $(DIST_OS_ARCHS); do \
+	    target_os=$${target%/*}; target_arch=$${target#*/}; \
+	    CGO_ENABLED=0 GOOS=$$target_os GOARCH=$$target_arch $(GOBUILD) \
+	        -o "$(DISTDIR)/$(BIN_NAME)_$${target_os}_$${target_arch}" \
+	        -ldflags="-X 'main.GitSHA1=$(GIT_SHA)' -X 'main.GitDirty=$(GIT_DIRTY)'" .; \
+	done
 
 publish: release
 	@for f in $(shell ls ${DISTDIR}); \

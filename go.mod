@@ -1,6 +1,6 @@
 module filipecosta90/redis-zbench-go
 
-go 1.16
+go 1.25.0
 
 require (
 	github.com/HdrHistogram/hdrhistogram-go v1.1.0
